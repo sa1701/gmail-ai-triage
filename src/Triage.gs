@@ -115,7 +115,14 @@ function draftReply_(thread, email) {
     'Subject: ' + email.subject + '\n\n' +
     email.body;
 
-  var body = callGemini(CONFIG.SMART_MODEL, system, user, false);
+  var body;
+  try {
+    body = callGemini(CONFIG.SMART_MODEL, system, user, false);
+  } catch (e) {
+    // Smart model busy (e.g. free-tier 503)? The lite model writes a decent draft too.
+    Logger.log('SMART_MODEL unavailable for draft, falling back to TRIAGE_MODEL: ' + e.message.slice(0, 120));
+    body = callGemini(CONFIG.TRIAGE_MODEL, system, user, false);
+  }
   thread.createDraftReply(body);
   thread.addLabel(getOrCreateLabel_(CONFIG.DRAFT_READY_LABEL));
   Logger.log('[✍️ draft created] ' + email.subject);

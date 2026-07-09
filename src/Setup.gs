@@ -3,11 +3,21 @@
  * to Script Properties. Safe to re-run — it won't duplicate labels or triggers.
  */
 function setup() {
-  // 1. Validate the API key and both models with a tiny ping
+  // 1. Validate the API key and both models with a tiny ping.
+  //    A 503 just means Google's free-tier pool is momentarily busy — warn and
+  //    continue, since runtime calls retry on their own.
   ['TRIAGE_MODEL', 'SMART_MODEL'].forEach(function (which) {
     var model = CONFIG[which];
-    var reply = callGemini(model, 'Reply with the single word: ok', 'ping', false);
-    Logger.log('✅ ' + which + ' (' + model + ') responded: ' + reply.slice(0, 40));
+    try {
+      var reply = callGemini(model, 'Reply with the single word: ok', 'ping', false);
+      Logger.log('✅ ' + which + ' (' + model + ') responded: ' + reply.slice(0, 40));
+    } catch (e) {
+      if (e.message.indexOf(' 503 ') !== -1 || e.message.indexOf('UNAVAILABLE') !== -1) {
+        Logger.log('⚠️ ' + which + ' (' + model + ') is busy right now (503 — temporary on Google\'s side). Continuing setup.');
+      } else {
+        throw e; // real problems (bad key, wrong model name) should still stop setup
+      }
+    }
   });
 
   // 2. Create all labels
